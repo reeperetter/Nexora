@@ -29,7 +29,7 @@ jobs:
           gradle-version: 8.14.3
 
       - name: Unit tests (JVM modules)
-        run: gradle :core:model:test :core:storage-api:test :core:storage-testing:test :data:local:test --stacktrace
+        run: gradle :core:model:test :core:storage-api:test :core:storage-testing:test :core:operations:test :data:local:test --stacktrace
 
       - name: Assemble debug APK
         run: gradle :app:assembleDebug --stacktrace
