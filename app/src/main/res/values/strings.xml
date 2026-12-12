@@ -3,4 +3,23 @@
     <string name="app_name">Nexora</string>
     <string name="placeholder_title">Nexora</string>
     <string name="placeholder_subtitle">Файловий менеджер для Android</string>
+
+    <string name="operation_copy">Копіювання</string>
+    <string name="operation_move">Переміщення</string>
+    <string name="operation_delete">Видалення</string>
+
+    <string name="status_queued">У черзі</string>
+    <string name="status_running">Виконується</string>
+    <string name="status_succeeded">Готово</string>
+    <string name="status_completed_with_errors">Завершено з помилками: %1$d</string>
+    <string name="status_failed">Не вдалося</string>
+    <string name="status_cancelled">Скасовано</string>
+
+    <string name="action_cancel">Скасувати</string>
+    <string name="action_clear_finished">Очистити завершені</string>
+
+    <string name="operations_channel_name">Файлові операції</string>
+    <string name="operations_notification_title">Файлові операції: %1$d</string>
+    <string name="operations_notification_text">%1$s, %2$d%%</string>
+    <string name="operations_notification_waiting">%1$s</string>
 </resources>
