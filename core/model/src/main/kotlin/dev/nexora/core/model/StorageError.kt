@@ -16,6 +16,9 @@ sealed class StorageError(message: String, cause: Throwable? = null) : Exception
     class AlreadyExists(val path: StoragePath, cause: Throwable? = null) :
         StorageError("Already exists: $path", cause)
 
+    class DirectoryNotEmpty(val path: StoragePath, cause: Throwable? = null) :
+        StorageError("Directory not empty: $path", cause)
+
     class InsufficientSpace(val path: StoragePath, val requiredBytes: Long? = null, cause: Throwable? = null) :
         StorageError("Insufficient space at $path", cause)
 

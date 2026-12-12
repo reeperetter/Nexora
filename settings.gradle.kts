@@ -25,3 +25,5 @@ rootProject.name = "Nexora"
 include(":app")
 include(":core:model")
 include(":core:storage-api")
+include(":core:storage-testing")
+include(":data:local")
