@@ -51,6 +51,7 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:storage-api"))
     implementation(project(":core:operations"))
+    implementation(project(":core:browser"))
     implementation(project(":data:local"))
 
     implementation(libs.androidx.core.ktx)

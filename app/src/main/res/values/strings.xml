@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nexora</string>
-    <string name="placeholder_title">Nexora</string>
-    <string name="placeholder_subtitle">Файловий менеджер для Android</string>
 
     <string name="operation_copy">Копіювання</string>
     <string name="operation_move">Переміщення</string>
@@ -17,9 +15,54 @@
 
     <string name="action_cancel">Скасувати</string>
     <string name="action_clear_finished">Очистити завершені</string>
+    <string name="action_copy">Копіювати</string>
+    <string name="action_cut">Вирізати</string>
+    <string name="action_paste">Вставити</string>
+    <string name="action_delete">Видалити</string>
+    <string name="action_rename">Перейменувати</string>
+    <string name="action_create">Створити</string>
+    <string name="action_retry">Повторити</string>
+    <string name="action_ok">Гаразд</string>
 
     <string name="operations_channel_name">Файлові операції</string>
     <string name="operations_notification_title">Файлові операції: %1$d</string>
     <string name="operations_notification_text">%1$s, %2$d%%</string>
     <string name="operations_notification_waiting">%1$s</string>
+
+    <string name="files_root">Пристрій</string>
+    <string name="files_up">Нагору</string>
+    <string name="files_empty">Тут порожньо</string>
+    <string name="files_selected">Вибрано: %1$d</string>
+    <string name="files_clipboard_copy">Скопійовано: %1$d</string>
+    <string name="files_clipboard_cut">Вирізано: %1$d</string>
+
+    <string name="menu_more">Ще</string>
+    <string name="menu_refresh">Оновити</string>
+    <string name="menu_show_hidden">Показувати приховані</string>
+    <string name="menu_view_grid">Вигляд: сітка</string>
+    <string name="menu_view_list">Вигляд: список</string>
+    <string name="menu_new_folder">Нова папка</string>
+    <string name="menu_select_all">Вибрати все</string>
+    <string name="menu_sort_name">Сортувати за назвою</string>
+    <string name="menu_sort_size">Сортувати за розміром</string>
+    <string name="menu_sort_date">Сортувати за датою</string>
+    <string name="menu_sort_type">Сортувати за типом</string>
+    <string name="menu_sort_descending">Від більшого до меншого</string>
+    <string name="menu_folders_first">Папки першими</string>
+
+    <string name="dialog_new_folder_title">Нова папка</string>
+    <string name="dialog_rename_title">Перейменувати</string>
+    <string name="dialog_delete_title">Видалити вибране: %1$d?</string>
+    <string name="dialog_delete_message">Видалені файли не потрапляють до кошика.</string>
+    <string name="dialog_error_title">Помилка</string>
+
+    <string name="error_access_denied">Немає доступу до цього каталогу.</string>
+    <string name="error_not_found">Каталог не знайдено.</string>
+    <string name="error_exists">Об\'єкт із такою назвою вже існує.</string>
+    <string name="error_invalid_name">Некоректна назва.</string>
+    <string name="error_generic">Не вдалося виконати дію.</string>
+
+    <string name="permission_title">Потрібен доступ до файлів</string>
+    <string name="permission_message">Щоб показувати та змінювати файли на пристрої, Nexora потребує дозволу на доступ до всіх файлів. Дані нікуди не надсилаються.</string>
+    <string name="permission_grant">Надати доступ</string>
 </resources>

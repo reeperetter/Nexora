@@ -1,60 +1,141 @@
 package io.github.reeperetter.nexora
 
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.reeperetter.nexora.files.FilesActions
+import io.github.reeperetter.nexora.files.FilesScreen
+import io.github.reeperetter.nexora.files.FilesViewModel
+import io.github.reeperetter.nexora.files.PermissionScreen
+import io.github.reeperetter.nexora.files.StoragePermissions
 import io.github.reeperetter.nexora.operations.OperationsPanel
 import io.github.reeperetter.nexora.operations.OperationsViewModel
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
+    private val files: FilesViewModel by viewModels()
     private val operations: OperationsViewModel by viewModels()
+
+    private var hasAccess by mutableStateOf(false)
+
+    private val legacyPermissions =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            hasAccess = StoragePermissions.hasAccess(this)
+        }
+
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        hasAccess = StoragePermissions.hasAccess(this)
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
-                    val jobs by operations.jobs.collectAsState()
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        Placeholder(modifier = Modifier.weight(1f))
-                        if (jobs.isNotEmpty()) {
-                            OperationsPanel(
-                                jobs = jobs,
-                                onCancel = operations::cancel,
-                                onClearFinished = operations::clearFinished,
-                            )
-                        }
+                    if (hasAccess) {
+                        FilesContent()
+                    } else {
+                        PermissionScreen(onGrant = ::requestFileAccess)
                     }
                 }
             }
         }
     }
-}
 
-@Composable
-private fun Placeholder(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(text = stringResource(R.string.placeholder_title), style = MaterialTheme.typography.headlineLarge)
-        Text(text = stringResource(R.string.placeholder_subtitle), style = MaterialTheme.typography.bodyMedium)
+    override fun onResume() {
+        super.onResume()
+        // Користувач міг надати доступ у системних налаштуваннях.
+        hasAccess = StoragePermissions.hasAccess(this)
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun FilesContent() {
+        val state by files.state.collectAsState()
+        val clipboard by files.clipboard.collectAsState()
+        val error by files.error.collectAsState()
+        val jobs by operations.jobs.collectAsState()
+
+        LaunchedEffect(Unit) {
+            files.start()
+            requestNotificationPermissionIfNeeded()
+        }
+
+        val actions = FilesActions(
+            onOpen = files::open,
+            onOpenPath = files::openPath,
+            onToggleSelection = files::toggleSelection,
+            onUp = { files.goUp() },
+            onRefresh = files::refresh,
+            onSelectAll = files::selectAll,
+            onClearSelection = files::clearSelection,
+            onSort = files::setSort,
+            onShowHidden = files::setShowHidden,
+            onCopy = files::copySelection,
+            onCut = files::cutSelection,
+            onPaste = files::paste,
+            onDelete = files::deleteSelection,
+            onCreateFolder = files::createFolder,
+            onRename = files::rename,
+            onDismissError = files::dismissError,
+        )
+
+        FilesScreen(
+            state = state,
+            clipboard = clipboard,
+            error = error,
+            actions = actions,
+            bottomContent = {
+                if (jobs.isNotEmpty()) {
+                    OperationsPanel(
+                        jobs = jobs,
+                        onCancel = operations::cancel,
+                        onClearFinished = operations::clearFinished,
+                    )
+                }
+            },
+        )
+    }
+
+    private fun requestFileAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val appScreen = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+            try {
+                startActivity(appScreen)
+            } catch (e: ActivityNotFoundException) {
+                // Деякі оболонки не мають сторінки для окремого застосунку.
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+        } else {
+            legacyPermissions.launch(StoragePermissions.LEGACY_PERMISSIONS)
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }
