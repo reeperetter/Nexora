@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -73,6 +75,7 @@ class FilesActions(
     val onCopy: () -> Unit,
     val onCut: () -> Unit,
     val onPaste: () -> Unit,
+    val onOpenWith: () -> Unit,
     val onDelete: () -> Unit,
     val onCreateFolder: (String) -> Unit,
     val onRename: (StoragePath, String) -> Unit,
@@ -117,6 +120,8 @@ fun FilesScreen(
                 if (selecting) {
                     SelectionActions(
                         single = state.selection.size == 1,
+                        canOpenWith = state.selection.size == 1 &&
+                            state.entries.any { it.path in state.selection && it.kind == FileKind.File },
                         actions = actions,
                         onRename = { renameTarget = state.selection.first() },
                         onDelete = { confirmDelete = true },
@@ -188,6 +193,8 @@ private fun errorText(error: Throwable): String = when (error) {
     is StorageError.AlreadyExists -> stringResource(R.string.error_exists)
     is StorageError.AccessDenied -> stringResource(R.string.error_access_denied)
     is StorageError.NotFound -> stringResource(R.string.error_not_found)
+    is NoAppToOpenException -> stringResource(R.string.error_no_app)
+    is CannotOpenException -> stringResource(R.string.error_cannot_open)
     is IllegalArgumentException -> stringResource(R.string.error_invalid_name)
     else -> stringResource(R.string.error_generic)
 }
@@ -282,11 +289,22 @@ private fun SelectionBar(count: Int, actions: FilesActions) {
 }
 
 @Composable
-private fun SelectionActions(single: Boolean, actions: FilesActions, onRename: () -> Unit, onDelete: () -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+private fun SelectionActions(
+    single: Boolean,
+    canOpenWith: Boolean,
+    actions: FilesActions,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    // Кнопок може бути п'ять, тому рядок прокручується на вузьких екранах.
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+    ) {
         TextButton(onClick = actions.onCopy) { Text(stringResource(R.string.action_copy)) }
         TextButton(onClick = actions.onCut) { Text(stringResource(R.string.action_cut)) }
         if (single) TextButton(onClick = onRename) { Text(stringResource(R.string.action_rename)) }
+        if (canOpenWith) TextButton(onClick = actions.onOpenWith) { Text(stringResource(R.string.action_open_with)) }
         TextButton(onClick = onDelete) { Text(stringResource(R.string.action_delete)) }
     }
 }

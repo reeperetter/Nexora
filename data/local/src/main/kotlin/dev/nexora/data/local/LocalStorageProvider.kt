@@ -204,6 +204,9 @@ class LocalStorageProvider(
         mapped(path) { Files.getFileStore(native(path)).usableSpace }
     }
 
+    /** Шлях у файловій системі пристрою для [path]; потрібен, щоб передати файл іншому застосунку. */
+    fun nativePath(path: StoragePath): Path = native(path)
+
     private fun native(path: StoragePath): Path {
         require(path.provider == id) { "Path belongs to another provider: $path" }
         return path.segments.fold(base) { current, segment -> current.resolve(segment) }

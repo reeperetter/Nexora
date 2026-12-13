@@ -7,6 +7,7 @@ import dev.nexora.core.browser.BrowserState
 import dev.nexora.core.browser.FileBrowser
 import dev.nexora.core.browser.SortSpec
 import dev.nexora.core.model.FileEntry
+import dev.nexora.core.model.FileKind
 import dev.nexora.core.model.ProviderId
 import dev.nexora.core.model.StoragePath
 import dev.nexora.core.operations.ConflictPolicy
@@ -15,16 +16,25 @@ import dev.nexora.core.operations.OperationQueue
 import dev.nexora.core.storage.StorageProvider
 import io.github.reeperetter.nexora.operations.OperationLauncher
 import javax.inject.Inject
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 
 /** Вміст буфера обміну файлового менеджера: що копіювати чи переміщувати при вставці. */
 data class Clipboard(val paths: List<StoragePath>, val move: Boolean)
+
+/** Одноразові події для екрана, які потребують контексту Activity. */
+sealed interface FilesEvent {
+    /** Відкрити файл у стороннього застосунку; [chooser] завжди показує вибір програми. */
+    data class OpenFile(val entry: FileEntry, val chooser: Boolean) : FilesEvent
+}
 
 @HiltViewModel
 class FilesViewModel @Inject constructor(
@@ -43,6 +53,9 @@ class FilesViewModel @Inject constructor(
     private val errorState = MutableStateFlow<Throwable?>(null)
     val error: StateFlow<Throwable?> = errorState.asStateFlow()
 
+    private val eventChannel = Channel<FilesEvent>(Channel.BUFFERED)
+    val events: Flow<FilesEvent> = eventChannel.receiveAsFlow()
+
     init {
         // Завершення завдання змінює вміст каталогів, тож перечитуємо поточний.
         viewModelScope.launch {
@@ -59,8 +72,25 @@ class FilesViewModel @Inject constructor(
         if (browser.state.value.path == null) browser.open(StoragePath(LOCAL_PROVIDER))
     }
 
+    /** Каталог відкриває в цьому ж екрані, файл передає стороннім застосункам. */
     fun open(entry: FileEntry) {
-        if (entry.isDirectory) browser.open(entry.path)
+        when (entry.kind) {
+            FileKind.Directory -> browser.open(entry.path)
+            FileKind.File -> eventChannel.trySend(FilesEvent.OpenFile(entry, chooser = false))
+            else -> Unit
+        }
+    }
+
+    /** Відкриває єдиний виділений файл із явним вибором застосунку. */
+    fun openSelectionWith() {
+        val current = browser.state.value
+        val entry = current.entries.singleOrNull { it.path in current.selection && it.kind == FileKind.File } ?: return
+        eventChannel.trySend(FilesEvent.OpenFile(entry, chooser = true))
+        browser.clearSelection()
+    }
+
+    fun showError(error: Throwable) {
+        errorState.value = error
     }
 
     fun openPath(path: StoragePath) = browser.open(path)

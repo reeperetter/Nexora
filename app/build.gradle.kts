@@ -16,8 +16,9 @@ android {
         applicationId = "io.github.reeperetter.nexora"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI передає номер збірки та назву версії через -PversionCode і -PversionName.
+        versionCode = providers.gradleProperty("versionCode").map { it.toInt() }.getOrElse(1)
+        versionName = providers.gradleProperty("versionName").getOrElse("0.1.0")
     }
 
     buildTypes {

@@ -23,6 +23,8 @@
     <string name="action_create">Створити</string>
     <string name="action_retry">Повторити</string>
     <string name="action_ok">Гаразд</string>
+    <string name="action_open_with">Відкрити в…</string>
+    <string name="open_with_title">Відкрити за допомогою</string>
 
     <string name="operations_channel_name">Файлові операції</string>
     <string name="operations_notification_title">Файлові операції: %1$d</string>
@@ -61,6 +63,8 @@
     <string name="error_exists">Об\'єкт із такою назвою вже існує.</string>
     <string name="error_invalid_name">Некоректна назва.</string>
     <string name="error_generic">Не вдалося виконати дію.</string>
+    <string name="error_no_app">Немає застосунку, який може відкрити цей файл.</string>
+    <string name="error_cannot_open">Не вдалося відкрити файл.</string>
 
     <string name="permission_title">Потрібен доступ до файлів</string>
     <string name="permission_message">Щоб показувати та змінювати файли на пристрої, Nexora потребує дозволу на доступ до всіх файлів. Дані нікуди не надсилаються.</string>

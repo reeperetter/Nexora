@@ -22,8 +22,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import javax.inject.Inject
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.reeperetter.nexora.files.FileOpener
 import io.github.reeperetter.nexora.files.FilesActions
+import io.github.reeperetter.nexora.files.FilesEvent
 import io.github.reeperetter.nexora.files.FilesScreen
 import io.github.reeperetter.nexora.files.FilesViewModel
 import io.github.reeperetter.nexora.files.PermissionScreen
@@ -33,6 +36,9 @@ import io.github.reeperetter.nexora.operations.OperationsViewModel
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var fileOpener: FileOpener
 
     private val files: FilesViewModel by viewModels()
     private val operations: OperationsViewModel by viewModels()
@@ -80,6 +86,14 @@ class MainActivity : ComponentActivity() {
             files.start()
             requestNotificationPermissionIfNeeded()
         }
+        LaunchedEffect(Unit) {
+            files.events.collect { event ->
+                when (event) {
+                    is FilesEvent.OpenFile ->
+                        fileOpener.open(this@MainActivity, event.entry, event.chooser)?.let(files::showError)
+                }
+            }
+        }
 
         val actions = FilesActions(
             onOpen = files::open,
@@ -94,6 +108,7 @@ class MainActivity : ComponentActivity() {
             onCopy = files::copySelection,
             onCut = files::cutSelection,
             onPaste = files::paste,
+            onOpenWith = files::openSelectionWith,
             onDelete = files::deleteSelection,
             onCreateFolder = files::createFolder,
             onRename = files::rename,

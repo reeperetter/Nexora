@@ -72,6 +72,12 @@ class LocalStorageProviderTest {
     }
 
     @Test
+    fun exposesTheNativePathOfAStoragePath() = withTempProvider { provider, dir ->
+        assertEquals(dir.toAbsolutePath().normalize(), provider.nativePath(root))
+        assertEquals(dir.toAbsolutePath().normalize().resolve("a").resolve("b.txt"), provider.nativePath(root.resolve("a", "b.txt")))
+    }
+
+    @Test
     fun rejectsPathsOfAnotherProvider() = withTempProvider { provider, _ ->
         assertFailsWith<IllegalArgumentException> {
             runBlocking { provider.stat(StoragePath(ProviderId("other"))) }

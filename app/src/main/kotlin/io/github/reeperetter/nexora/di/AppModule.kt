@@ -16,7 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
-/** Область, що живе стільки ж, скільки процес застосунку. */
+/** Область, що живе стільки, скільки процес застосунку. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class ApplicationScope
@@ -34,9 +34,13 @@ object AppModule {
     @Suppress("DEPRECATION")
     @Provides
     @Singleton
-    @IntoSet
-    fun localStorageProvider(): StorageProvider =
+    fun localStorageProvider(): LocalStorageProvider =
         LocalStorageProvider(Environment.getExternalStorageDirectory().toPath())
+
+    @Provides
+    @Singleton
+    @IntoSet
+    fun localAsProvider(local: LocalStorageProvider): StorageProvider = local
 
     @Provides
     @Singleton

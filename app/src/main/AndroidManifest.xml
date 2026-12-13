@@ -30,6 +30,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Передає файли іншим застосункам через content:// з тимчасовим дозволом на читання. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <service
             android:name=".operations.OperationService"
             android:exported="false"
