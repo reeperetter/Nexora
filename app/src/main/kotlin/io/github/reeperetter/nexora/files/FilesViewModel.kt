@@ -15,16 +15,20 @@ import dev.nexora.core.operations.Operation
 import dev.nexora.core.operations.OperationQueue
 import dev.nexora.core.storage.StorageProvider
 import io.github.reeperetter.nexora.operations.OperationLauncher
+import io.github.reeperetter.nexora.settings.SettingsRepository
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Вміст буфера обміну файлового менеджера: що копіювати чи переміщувати при вставці. */
@@ -40,12 +44,19 @@ sealed interface FilesEvent {
 class FilesViewModel @Inject constructor(
     providers: Set<@JvmSuppressWildcards StorageProvider>,
     private val launcher: OperationLauncher,
+    private val settingsRepository: SettingsRepository,
     queue: OperationQueue,
 ) : ViewModel() {
 
     private val browser = FileBrowser({ id -> providers.firstOrNull { it.id == id } }, viewModelScope)
 
     val state: StateFlow<BrowserState> = browser.state
+
+    /** Вигляд «сітка» чи «список» зберігається між запусками. */
+    val gridMode: StateFlow<Boolean> = settingsRepository.settings
+        .map { it.gridMode }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val clipboardState = MutableStateFlow<Clipboard?>(null)
     val clipboard: StateFlow<Clipboard?> = clipboardState.asStateFlow()
@@ -57,6 +68,13 @@ class FilesViewModel @Inject constructor(
     val events: Flow<FilesEvent> = eventChannel.receiveAsFlow()
 
     init {
+        // Єдине джерело правди для сортування й прихованих файлів: збережені налаштування.
+        viewModelScope.launch {
+            settingsRepository.settings.collect { settings ->
+                browser.setSort(settings.sort)
+                browser.setShowHidden(settings.showHidden)
+            }
+        }
         // Завершення завдання змінює вміст каталогів, тож перечитуємо поточний.
         viewModelScope.launch {
             queue.jobs
@@ -69,7 +87,13 @@ class FilesViewModel @Inject constructor(
 
     /** Відкриває корінь локального сховища, якщо ще нічого не відкрито. Викликати після надання доступу. */
     fun start() {
-        if (browser.state.value.path == null) browser.open(StoragePath(LOCAL_PROVIDER))
+        viewModelScope.launch {
+            // Спершу застосовуємо збережені налаштування, щоб список не «перескакував» після відкриття.
+            val saved = settingsRepository.settings.first()
+            browser.setSort(saved.sort)
+            browser.setShowHidden(saved.showHidden)
+            if (browser.state.value.path == null) browser.open(StoragePath(LOCAL_PROVIDER))
+        }
     }
 
     /** Каталог відкриває в цьому ж екрані, файл передає стороннім застосункам. */
@@ -99,8 +123,18 @@ class FilesViewModel @Inject constructor(
     fun toggleSelection(path: StoragePath) = browser.toggleSelection(path)
     fun selectAll() = browser.selectAll()
     fun clearSelection() = browser.clearSelection()
-    fun setSort(sort: SortSpec) = browser.setSort(sort)
-    fun setShowHidden(show: Boolean) = browser.setShowHidden(show)
+
+    fun setSort(sort: SortSpec) {
+        viewModelScope.launch { settingsRepository.update { it.copy(sort = sort) } }
+    }
+
+    fun setShowHidden(show: Boolean) {
+        viewModelScope.launch { settingsRepository.update { it.copy(showHidden = show) } }
+    }
+
+    fun toggleGrid() {
+        viewModelScope.launch { settingsRepository.update { it.copy(gridMode = !it.gridMode) } }
+    }
 
     fun copySelection() = holdSelection(move = false)
     fun cutSelection() = holdSelection(move = true)

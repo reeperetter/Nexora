@@ -39,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,6 +71,7 @@ class FilesActions(
     val onClearSelection: () -> Unit,
     val onSort: (SortSpec) -> Unit,
     val onShowHidden: (Boolean) -> Unit,
+    val onToggleGrid: () -> Unit,
     val onCopy: () -> Unit,
     val onCut: () -> Unit,
     val onPaste: () -> Unit,
@@ -90,13 +90,13 @@ class FilesActions(
 @Composable
 fun FilesScreen(
     state: BrowserState,
+    gridMode: Boolean,
     clipboard: Clipboard?,
     error: Throwable?,
     actions: FilesActions,
     modifier: Modifier = Modifier,
     bottomContent: @Composable () -> Unit = {},
 ) {
-    var gridMode by rememberSaveable { mutableStateOf(false) }
     var showNewFolder by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<StoragePath?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -112,7 +112,7 @@ fun FilesScreen(
             if (selecting) {
                 SelectionBar(state.selection.size, actions)
             } else {
-                BrowseBar(state, gridMode, actions, onToggleGrid = { gridMode = !gridMode }, onNewFolder = { showNewFolder = true })
+                BrowseBar(state, gridMode, actions, onToggleGrid = actions.onToggleGrid, onNewFolder = { showNewFolder = true })
             }
         },
         bottomBar = {

@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
     @androidx.compose.runtime.Composable
     private fun FilesContent() {
         val state by files.state.collectAsState()
+        val gridMode by files.gridMode.collectAsState()
         val clipboard by files.clipboard.collectAsState()
         val error by files.error.collectAsState()
         val jobs by operations.jobs.collectAsState()
@@ -105,6 +106,7 @@ class MainActivity : ComponentActivity() {
             onClearSelection = files::clearSelection,
             onSort = files::setSort,
             onShowHidden = files::setShowHidden,
+            onToggleGrid = files::toggleGrid,
             onCopy = files::copySelection,
             onCut = files::cutSelection,
             onPaste = files::paste,
@@ -117,6 +119,7 @@ class MainActivity : ComponentActivity() {
 
         FilesScreen(
             state = state,
+            gridMode = gridMode,
             clipboard = clipboard,
             error = error,
             actions = actions,
