@@ -5,6 +5,8 @@
     <string name="operation_copy">Копіювання</string>
     <string name="operation_move">Переміщення</string>
     <string name="operation_delete">Видалення</string>
+    <string name="operation_compress">Стиснення</string>
+    <string name="operation_extract">Розпакування</string>
 
     <string name="status_queued">У черзі</string>
     <string name="status_running">Виконується</string>
@@ -25,6 +27,31 @@
     <string name="action_ok">Гаразд</string>
     <string name="action_open_with">Відкрити в…</string>
     <string name="open_with_title">Відкрити за допомогою</string>
+    <string name="action_compress">Стиснути в ZIP</string>
+    <string name="action_extract">Розпакувати</string>
+    <string name="action_properties">Властивості</string>
+    <string name="action_compute">Обчислити</string>
+
+    <string name="properties_title">Властивості</string>
+    <string name="properties_name">Назва</string>
+    <string name="properties_path">Шлях</string>
+    <string name="properties_type">Тип</string>
+    <string name="properties_mime">MIME-тип</string>
+    <string name="properties_size">Розмір</string>
+    <string name="properties_size_value">%1$s (%2$d байт)</string>
+    <string name="properties_contents">Вміст</string>
+    <string name="properties_contents_value">Файлів: %1$d, папок: %2$d, разом %3$s</string>
+    <string name="properties_unreadable">Недоступних папок: %1$d</string>
+    <string name="properties_modified">Змінено</string>
+    <string name="properties_hidden">Приховано</string>
+    <string name="properties_link_target">Посилання на</string>
+    <string name="properties_checksums">Контрольні суми</string>
+    <string name="properties_yes">Так</string>
+    <string name="properties_no">Ні</string>
+    <string name="kind_file">Файл</string>
+    <string name="kind_folder">Папка</string>
+    <string name="kind_link">Символьне посилання</string>
+    <string name="kind_other">Інше</string>
 
     <string name="operations_channel_name">Файлові операції</string>
     <string name="operations_notification_title">Файлові операції: %1$d</string>

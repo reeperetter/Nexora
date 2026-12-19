@@ -5,10 +5,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,6 +38,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +54,8 @@ import dev.nexora.core.browser.SortKey
 import dev.nexora.core.browser.SortSpec
 import dev.nexora.core.browser.breadcrumbs
 import dev.nexora.core.browser.formatSize
+import dev.nexora.core.inspect.HashAlgorithm
+import dev.nexora.core.inspect.PropertiesState
 import dev.nexora.core.model.FileEntry
 import dev.nexora.core.model.FileKind
 import dev.nexora.core.model.StorageError
@@ -76,6 +80,11 @@ class FilesActions(
     val onCut: () -> Unit,
     val onPaste: () -> Unit,
     val onOpenWith: () -> Unit,
+    val onCompress: () -> Unit,
+    val onExtract: () -> Unit,
+    val onShowProperties: () -> Unit,
+    val onComputeChecksums: () -> Unit,
+    val onDismissProperties: () -> Unit,
     val onDelete: () -> Unit,
     val onCreateFolder: (String) -> Unit,
     val onRename: (StoragePath, String) -> Unit,
@@ -93,6 +102,7 @@ fun FilesScreen(
     gridMode: Boolean,
     clipboard: Clipboard?,
     error: Throwable?,
+    properties: PropertiesState?,
     actions: FilesActions,
     modifier: Modifier = Modifier,
     bottomContent: @Composable () -> Unit = {},
@@ -101,6 +111,7 @@ fun FilesScreen(
     var renameTarget by remember { mutableStateOf<StoragePath?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val selecting = state.selection.isNotEmpty()
+    val selectedEntries = remember(state.entries, state.selection) { state.entries.filter { it.path in state.selection } }
 
     BackHandler(enabled = selecting || state.canGoUp) {
         if (selecting) actions.onClearSelection() else actions.onUp()
@@ -119,9 +130,7 @@ fun FilesScreen(
             Column(modifier = Modifier.navigationBarsPadding()) {
                 if (selecting) {
                     SelectionActions(
-                        single = state.selection.size == 1,
-                        canOpenWith = state.selection.size == 1 &&
-                            state.entries.any { it.path in state.selection && it.kind == FileKind.File },
+                        selected = selectedEntries,
                         actions = actions,
                         onRename = { renameTarget = state.selection.first() },
                         onDelete = { confirmDelete = true },
@@ -178,6 +187,7 @@ fun FilesScreen(
             },
         )
     }
+    if (properties != null) PropertiesDialog(properties, actions)
     if (error != null) {
         AlertDialog(
             onDismissRequest = actions.onDismissError,
@@ -290,13 +300,14 @@ private fun SelectionBar(count: Int, actions: FilesActions) {
 
 @Composable
 private fun SelectionActions(
-    single: Boolean,
-    canOpenWith: Boolean,
+    selected: List<FileEntry>,
     actions: FilesActions,
     onRename: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    // Кнопок може бути п'ять, тому рядок прокручується на вузьких екранах.
+    val single = selected.size == 1
+    val file = selected.singleOrNull()?.takeIf { it.kind == FileKind.File }
+    // Кнопок може бути багато, тому рядок прокручується на вузьких екранах.
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -304,7 +315,12 @@ private fun SelectionActions(
         TextButton(onClick = actions.onCopy) { Text(stringResource(R.string.action_copy)) }
         TextButton(onClick = actions.onCut) { Text(stringResource(R.string.action_cut)) }
         if (single) TextButton(onClick = onRename) { Text(stringResource(R.string.action_rename)) }
-        if (canOpenWith) TextButton(onClick = actions.onOpenWith) { Text(stringResource(R.string.action_open_with)) }
+        if (file != null) TextButton(onClick = actions.onOpenWith) { Text(stringResource(R.string.action_open_with)) }
+        TextButton(onClick = actions.onCompress) { Text(stringResource(R.string.action_compress)) }
+        if (file != null && file.name.endsWith(".zip", ignoreCase = true)) {
+            TextButton(onClick = actions.onExtract) { Text(stringResource(R.string.action_extract)) }
+        }
+        if (single) TextButton(onClick = actions.onShowProperties) { Text(stringResource(R.string.action_properties)) }
         TextButton(onClick = onDelete) { Text(stringResource(R.string.action_delete)) }
     }
 }
@@ -446,4 +462,81 @@ private fun NameDialog(title: String, initial: String, confirm: String, onConfir
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+@Composable
+private fun PropertiesDialog(state: PropertiesState, actions: FilesActions) {
+    val entry = state.entry
+    val dateFormat = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.MEDIUM) }
+    AlertDialog(
+        onDismissRequest = actions.onDismissProperties,
+        title = { Text(stringResource(R.string.properties_title)) },
+        text = {
+            SelectionContainer {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PropertyRow(stringResource(R.string.properties_name), entry.name.ifEmpty { stringResource(R.string.files_root) })
+                    PropertyRow(stringResource(R.string.properties_path), entry.path.toString())
+                    PropertyRow(stringResource(R.string.properties_type), stringResource(kindLabel(entry.kind)))
+                    entry.mimeType?.let { PropertyRow(stringResource(R.string.properties_mime), it) }
+                    entry.sizeBytes?.let { size ->
+                        PropertyRow(stringResource(R.string.properties_size), stringResource(R.string.properties_size_value, formatSize(size), size))
+                    }
+                    state.folder?.let { folder ->
+                        PropertyRow(
+                            stringResource(R.string.properties_contents),
+                            stringResource(R.string.properties_contents_value, folder.files, folder.directories, formatSize(folder.totalBytes)),
+                        )
+                        if (folder.inaccessible > 0) {
+                            PropertyRow(stringResource(R.string.properties_unreadable), folder.inaccessible.toString())
+                        }
+                        if (!state.folderDone) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    entry.modifiedAtMillis?.let { PropertyRow(stringResource(R.string.properties_modified), dateFormat.format(Date(it))) }
+                    PropertyRow(
+                        stringResource(R.string.properties_hidden),
+                        stringResource(if (entry.isHidden) R.string.properties_yes else R.string.properties_no),
+                    )
+                    entry.symlinkTarget?.let { PropertyRow(stringResource(R.string.properties_link_target), it) }
+                    if (entry.kind == FileKind.File) ChecksumSection(state, actions)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = actions.onDismissProperties) { Text(stringResource(R.string.action_ok)) } },
+    )
+}
+
+@Composable
+private fun ChecksumSection(state: PropertiesState, actions: FilesActions) {
+    Text(stringResource(R.string.properties_checksums), style = MaterialTheme.typography.titleSmall)
+    if (state.checksums.isEmpty()) {
+        val progress = state.checksumProgress
+        when {
+            state.checksumRunning && progress != null ->
+                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+            state.checksumRunning -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            else -> TextButton(onClick = actions.onComputeChecksums) { Text(stringResource(R.string.action_compute)) }
+        }
+        if (state.checksumError != null) {
+            Text(stringResource(R.string.error_generic), color = MaterialTheme.colorScheme.error)
+        }
+    } else {
+        HashAlgorithm.entries.forEach { algorithm ->
+            state.checksums[algorithm]?.let { PropertyRow(algorithm.javaName, it) }
+        }
+    }
+}
+
+@Composable
+private fun PropertyRow(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+private fun kindLabel(kind: FileKind): Int = when (kind) {
+    FileKind.File -> R.string.kind_file
+    FileKind.Directory -> R.string.kind_folder
+    FileKind.Symlink -> R.string.kind_link
+    FileKind.Other -> R.string.kind_other
 }

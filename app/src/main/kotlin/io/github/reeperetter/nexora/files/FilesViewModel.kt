@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.nexora.core.browser.BrowserState
 import dev.nexora.core.browser.FileBrowser
 import dev.nexora.core.browser.SortSpec
+import dev.nexora.core.inspect.PropertiesSession
+import dev.nexora.core.inspect.PropertiesState
 import dev.nexora.core.model.FileEntry
 import dev.nexora.core.model.FileKind
 import dev.nexora.core.model.ProviderId
@@ -17,6 +19,8 @@ import dev.nexora.core.storage.StorageProvider
 import io.github.reeperetter.nexora.operations.OperationLauncher
 import io.github.reeperetter.nexora.settings.SettingsRepository
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +34,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 
 /** Вміст буфера обміну файлового менеджера: що копіювати чи переміщувати при вставці. */
 data class Clipboard(val paths: List<StoragePath>, val move: Boolean)
@@ -42,7 +47,7 @@ sealed interface FilesEvent {
 
 @HiltViewModel
 class FilesViewModel @Inject constructor(
-    providers: Set<@JvmSuppressWildcards StorageProvider>,
+    private val providers: Set<@JvmSuppressWildcards StorageProvider>,
     private val launcher: OperationLauncher,
     private val settingsRepository: SettingsRepository,
     queue: OperationQueue,
@@ -63,6 +68,11 @@ class FilesViewModel @Inject constructor(
 
     private val errorState = MutableStateFlow<Throwable?>(null)
     val error: StateFlow<Throwable?> = errorState.asStateFlow()
+
+    private val propertiesState = MutableStateFlow<PropertiesState?>(null)
+    val properties: StateFlow<PropertiesState?> = propertiesState.asStateFlow()
+    private var propertiesSession: PropertiesSession? = null
+    private var propertiesJob: Job? = null
 
     private val eventChannel = Channel<FilesEvent>(Channel.BUFFERED)
     val events: Flow<FilesEvent> = eventChannel.receiveAsFlow()
@@ -111,6 +121,63 @@ class FilesViewModel @Inject constructor(
         val entry = current.entries.singleOrNull { it.path in current.selection && it.kind == FileKind.File } ?: return
         eventChannel.trySend(FilesEvent.OpenFile(entry, chooser = true))
         browser.clearSelection()
+    }
+
+    /** Стискає виділене в один ZIP у поточній папці через чергу операцій. */
+    fun compressSelection() {
+        val current = browser.state.value
+        val destination = current.path ?: return
+        val sources = current.selection.toList()
+        if (sources.isEmpty()) return
+        val single = current.entries.singleOrNull { it.path in current.selection }
+        val name = when {
+            sources.size != 1 || single == null -> DEFAULT_ARCHIVE_NAME
+            single.kind == FileKind.File -> single.name.substringBeforeLast('.', single.name).ifEmpty { single.name }
+            else -> single.name
+        }
+        launcher.enqueue(Operation.Compress(sources, destination, name))
+        browser.clearSelection()
+    }
+
+    /** Розпаковує єдиний виділений ZIP у нову папку поруч. */
+    fun extractSelection() {
+        val current = browser.state.value
+        val destination = current.path ?: return
+        val archive = current.entries.singleOrNull { it.path in current.selection && it.kind == FileKind.File } ?: return
+        launcher.enqueue(Operation.Extract(archive.path, destination))
+        browser.clearSelection()
+    }
+
+    /** Відкриває властивості єдиного виділеного об'єкта; розмір папки рахується поступово. */
+    fun showProperties() {
+        val current = browser.state.value
+        val entry = current.entries.singleOrNull { it.path in current.selection } ?: return
+        val provider = providers.firstOrNull { it.id == entry.path.provider } ?: return
+        closeProperties()
+        val session = PropertiesSession(provider, entry, viewModelScope + Dispatchers.Default)
+        propertiesSession = session
+        propertiesJob = viewModelScope.launch { session.state.collect { propertiesState.value = it } }
+        browser.clearSelection()
+    }
+
+    fun computeChecksums() {
+        propertiesSession?.computeChecksums()
+    }
+
+    fun dismissProperties() {
+        closeProperties()
+        propertiesState.value = null
+    }
+
+    private fun closeProperties() {
+        propertiesJob?.cancel()
+        propertiesSession?.close()
+        propertiesJob = null
+        propertiesSession = null
+    }
+
+    override fun onCleared() {
+        closeProperties()
     }
 
     fun showError(error: Throwable) {
@@ -183,5 +250,8 @@ class FilesViewModel @Inject constructor(
     companion object {
         /** Ідентифікатор локального провайдера з [io.github.reeperetter.nexora.di.AppModule]. */
         val LOCAL_PROVIDER = ProviderId("local")
+
+        /** Назва архіву, коли стискається кілька об'єктів одразу. */
+        const val DEFAULT_ARCHIVE_NAME = "Archive"
     }
 }

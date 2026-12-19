@@ -32,6 +32,16 @@ sealed interface Operation {
     ) : Operation
 
     data class Delete(val paths: List<StoragePath>, val recursive: Boolean = true) : Operation
+
+    /** Стискає [sources] у ZIP із назвою [archiveName] у [destinationDir]; за збігу імені додає `(n)`. */
+    data class Compress(
+        val sources: List<StoragePath>,
+        val destinationDir: StoragePath,
+        val archiveName: String,
+    ) : Operation
+
+    /** Розпаковує ZIP [archive] у нову папку з назвою архіву всередині [destinationDir]. */
+    data class Extract(val archive: StoragePath, val destinationDir: StoragePath) : Operation
 }
 
 data class OperationProgress(

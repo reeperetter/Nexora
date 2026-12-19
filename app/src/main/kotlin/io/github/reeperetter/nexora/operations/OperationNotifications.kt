@@ -74,6 +74,8 @@ class OperationNotifications(private val context: Context) {
             is Operation.Copy -> R.string.operation_copy
             is Operation.Move -> R.string.operation_move
             is Operation.Delete -> R.string.operation_delete
+            is Operation.Compress -> R.string.operation_compress
+            is Operation.Extract -> R.string.operation_extract
         }
     }
 }

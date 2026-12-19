@@ -1,5 +1,10 @@
 package dev.nexora.core.operations
 
+import dev.nexora.core.archive.ArchiveLimitException
+import dev.nexora.core.archive.CorruptArchiveException
+import dev.nexora.core.archive.UnsupportedArchiveException
+import dev.nexora.core.archive.ZipCreator
+import dev.nexora.core.archive.ZipExtractor
 import dev.nexora.core.model.Capability
 import dev.nexora.core.model.FileEntry
 import dev.nexora.core.model.FileKind
@@ -51,6 +56,8 @@ class OperationEngine(
             is Operation.Copy -> run.transfer(operation.sources, operation.destinationDir, operation.conflict, move = false)
             is Operation.Move -> run.transfer(operation.sources, operation.destinationDir, operation.conflict, move = true)
             is Operation.Delete -> run.delete(operation.paths, operation.recursive)
+            is Operation.Compress -> run.compress(operation.sources, operation.destinationDir, operation.archiveName)
+            is Operation.Extract -> run.extract(operation.archive, operation.destinationDir)
         }
         send(OperationEvent.Finished(run.result()))
     }
@@ -124,6 +131,94 @@ class OperationEngine(
                 doneFiles++
                 report(path, force = true)
             }
+        }
+
+        // ---- ZIP ----
+
+        suspend fun compress(sources: List<StoragePath>, destinationDir: StoragePath, archiveName: String) {
+            val destination = provider(destinationDir.provider)
+            val creator = ZipCreator(bufferSize = bufferSize, io = io)
+            val plan = try {
+                creator.plan(providers, sources)
+            } catch (e: StorageError) {
+                fail(sources.firstOrNull() ?: destinationDir, e)
+                return
+            }
+            plan.skipped.forEach { skip(it) }
+            if (plan.items.isEmpty()) return
+
+            totalFiles = plan.files
+            totalBytes = plan.totalBytes
+            // Стиснений архів майже ніколи не більший за вхідні дані, тож це безпечна верхня оцінка.
+            val free = destination.freeSpaceBytes(destinationDir)
+            if (free != null && totalBytes > free) throw StorageError.InsufficientSpace(destinationDir, totalBytes)
+
+            val fileName = if (archiveName.endsWith(".zip", ignoreCase = true)) archiveName else "$archiveName.zip"
+            val archive = try {
+                availableName(destination, destinationDir, fileName, splitExtension = true)
+            } catch (e: StorageError) {
+                fail(destinationDir, e)
+                return
+            }
+            try {
+                creator.create(providers, plan, destination, archive) { processed ->
+                    doneBytes = processed
+                    report(archive)
+                }
+                succeeded += plan.files
+                doneFiles = plan.files
+                doneBytes = totalBytes
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: StorageError) {
+                fail(archive, e)
+            } catch (e: IOException) {
+                fail(archive, StorageError.Io(e.message ?: "I/O error", e))
+            }
+            report(archive, force = true)
+        }
+
+        suspend fun extract(archive: StoragePath, destinationDir: StoragePath) {
+            val sourceProvider = provider(archive.provider)
+            val destination = provider(destinationDir.provider)
+            val entry = try {
+                sourceProvider.stat(archive)
+            } catch (e: StorageError) {
+                fail(archive, e)
+                return
+            }
+            if (entry.kind != FileKind.File) {
+                fail(archive, StorageError.Io("Not a file: $archive"))
+                return
+            }
+            totalBytes = entry.sizeBytes ?: 0L
+
+            val folderName = archive.name.let { if (it.endsWith(".zip", ignoreCase = true) && it.length > 4) it.dropLast(4) else it }
+            try {
+                val folder = availableName(destination, destinationDir, folderName, splitExtension = false)
+                val result = ZipExtractor(bufferSize = bufferSize, io = io)
+                    .extract(sourceProvider, archive, ZipExtractor.ExtractTarget(destination, folder)) { consumed ->
+                        doneBytes = consumed
+                        report(archive)
+                    }
+                succeeded += result.files
+                doneFiles = result.files
+                result.failures.forEach { (_, error) -> fail(archive, error) }
+                doneBytes = totalBytes
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: StorageError) {
+                fail(archive, e)
+            } catch (e: ArchiveLimitException) {
+                fail(archive, e)
+            } catch (e: CorruptArchiveException) {
+                fail(archive, e)
+            } catch (e: UnsupportedArchiveException) {
+                fail(archive, e)
+            } catch (e: IOException) {
+                fail(archive, StorageError.Io(e.message ?: "I/O error", e))
+            }
+            report(archive, force = true)
         }
 
         // ---- копіювання та переміщення ----
@@ -425,6 +520,12 @@ class OperationEngine(
             } catch (e: StorageError.NotFound) {
                 null
             }
+
+        /** Повертає саме [name], якщо воно вільне, інакше перше вільне `назва (n)`. */
+        private suspend fun availableName(provider: StorageProvider, dir: StoragePath, name: String, splitExtension: Boolean): StoragePath {
+            val plain = dir.child(name)
+            return if (statOrNull(provider, plain) == null) plain else uniqueName(provider, dir, name, splitExtension)
+        }
 
         private suspend fun uniqueName(provider: StorageProvider, dir: StoragePath, name: String, splitExtension: Boolean): StoragePath {
             val dot = name.lastIndexOf('.')

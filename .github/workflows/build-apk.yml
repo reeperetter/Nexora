@@ -88,7 +88,7 @@ jobs:
 
       - name: Unit tests (JVM modules)
         if: inputs.run_tests
-        run: gradle :core:model:test :core:storage-api:test :core:storage-testing:test :core:operations:test :core:browser:test :data:local:test --stacktrace
+        run: gradle :core:model:test :core:storage-api:test :core:storage-testing:test :core:operations:test :core:browser:test :core:archive:test :core:inspect:test :data:local:test --stacktrace
 
       - name: Build APK
         run: |

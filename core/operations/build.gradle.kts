@@ -17,6 +17,7 @@ kotlin {
 
 dependencies {
     api(project(":core:storage-api"))
+    implementation(project(":core:archive"))
     testImplementation(project(":core:storage-testing"))
     testImplementation(libs.kotlin.test)
 }

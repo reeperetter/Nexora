@@ -53,6 +53,7 @@ dependencies {
     implementation(project(":core:storage-api"))
     implementation(project(":core:operations"))
     implementation(project(":core:browser"))
+    implementation(project(":core:inspect"))
     implementation(project(":data:local"))
 
     implementation(libs.androidx.core.ktx)

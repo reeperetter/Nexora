@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
         val gridMode by files.gridMode.collectAsState()
         val clipboard by files.clipboard.collectAsState()
         val error by files.error.collectAsState()
+        val properties by files.properties.collectAsState()
         val jobs by operations.jobs.collectAsState()
 
         LaunchedEffect(Unit) {
@@ -111,6 +112,11 @@ class MainActivity : ComponentActivity() {
             onCut = files::cutSelection,
             onPaste = files::paste,
             onOpenWith = files::openSelectionWith,
+            onCompress = files::compressSelection,
+            onExtract = files::extractSelection,
+            onShowProperties = files::showProperties,
+            onComputeChecksums = files::computeChecksums,
+            onDismissProperties = files::dismissProperties,
             onDelete = files::deleteSelection,
             onCreateFolder = files::createFolder,
             onRename = files::rename,
@@ -122,6 +128,7 @@ class MainActivity : ComponentActivity() {
             gridMode = gridMode,
             clipboard = clipboard,
             error = error,
+            properties = properties,
             actions = actions,
             bottomContent = {
                 if (jobs.isNotEmpty()) {
