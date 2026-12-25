@@ -66,6 +66,11 @@
     <string name="files_clipboard_cut">Вирізано: %1$d</string>
 
     <string name="menu_more">Ще</string>
+    <string name="menu_storages">Сховища…</string>
+    <string name="storages_title">Сховища</string>
+    <string name="storages_add">Додати SD-карту або USB…</string>
+    <string name="storages_hint">У вікні вибору відкрийте корінь накопичувача й підтвердьте доступ до нього.</string>
+    <string name="storages_remove">Забрати доступ</string>
     <string name="menu_refresh">Оновити</string>
     <string name="menu_show_hidden">Показувати приховані</string>
     <string name="menu_view_grid">Вигляд: сітка</string>

@@ -58,9 +58,11 @@ import dev.nexora.core.inspect.HashAlgorithm
 import dev.nexora.core.inspect.PropertiesState
 import dev.nexora.core.model.FileEntry
 import dev.nexora.core.model.FileKind
+import dev.nexora.core.model.ProviderId
 import dev.nexora.core.model.StorageError
 import dev.nexora.core.model.StoragePath
 import io.github.reeperetter.nexora.R
+import io.github.reeperetter.nexora.storage.StorageInfo
 import java.text.DateFormat
 import java.util.Date
 
@@ -76,6 +78,9 @@ class FilesActions(
     val onSort: (SortSpec) -> Unit,
     val onShowHidden: (Boolean) -> Unit,
     val onToggleGrid: () -> Unit,
+    val onOpenStorage: (ProviderId) -> Unit,
+    val onAddStorage: () -> Unit,
+    val onRemoveStorage: (ProviderId) -> Unit,
     val onCopy: () -> Unit,
     val onCut: () -> Unit,
     val onPaste: () -> Unit,
@@ -100,6 +105,7 @@ class FilesActions(
 fun FilesScreen(
     state: BrowserState,
     gridMode: Boolean,
+    storages: List<StorageInfo>,
     clipboard: Clipboard?,
     error: Throwable?,
     properties: PropertiesState?,
@@ -108,6 +114,7 @@ fun FilesScreen(
     bottomContent: @Composable () -> Unit = {},
 ) {
     var showNewFolder by remember { mutableStateOf(false) }
+    var showStorages by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<StoragePath?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val selecting = state.selection.isNotEmpty()
@@ -123,7 +130,15 @@ fun FilesScreen(
             if (selecting) {
                 SelectionBar(state.selection.size, actions)
             } else {
-                BrowseBar(state, gridMode, actions, onToggleGrid = actions.onToggleGrid, onNewFolder = { showNewFolder = true })
+                BrowseBar(
+                    state = state,
+                    gridMode = gridMode,
+                    rootLabel = storages.firstOrNull { it.id == state.path?.provider }?.label ?: stringResource(R.string.files_root),
+                    actions = actions,
+                    onToggleGrid = actions.onToggleGrid,
+                    onNewFolder = { showNewFolder = true },
+                    onStorages = { showStorages = true },
+                )
             }
         },
         bottomBar = {
@@ -187,6 +202,7 @@ fun FilesScreen(
             },
         )
     }
+    if (showStorages) StoragesDialog(storages, actions, onDismiss = { showStorages = false })
     if (properties != null) PropertiesDialog(properties, actions)
     if (error != null) {
         AlertDialog(
@@ -214,12 +230,13 @@ private fun errorText(error: Throwable): String = when (error) {
 private fun BrowseBar(
     state: BrowserState,
     gridMode: Boolean,
+    rootLabel: String,
     actions: FilesActions,
     onToggleGrid: () -> Unit,
     onNewFolder: () -> Unit,
+    onStorages: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val rootLabel = stringResource(R.string.files_root)
     TopAppBar(
         title = {
             val path = state.path
@@ -248,6 +265,7 @@ private fun BrowseBar(
             Box {
                 TextButton(onClick = { menuOpen = true }) { Text("⋮") }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    MenuItem(stringResource(R.string.menu_storages)) { menuOpen = false; onStorages() }
                     MenuItem(stringResource(R.string.menu_refresh)) { menuOpen = false; actions.onRefresh() }
                     MenuItem(stringResource(R.string.menu_new_folder)) { menuOpen = false; onNewFolder() }
                     MenuItem(stringResource(R.string.menu_select_all)) { menuOpen = false; actions.onSelectAll() }
@@ -539,4 +557,38 @@ private fun kindLabel(kind: FileKind): Int = when (kind) {
     FileKind.Directory -> R.string.kind_folder
     FileKind.Symlink -> R.string.kind_link
     FileKind.Other -> R.string.kind_other
+}
+
+@Composable
+private fun StoragesDialog(storages: List<StorageInfo>, actions: FilesActions, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.storages_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                storages.forEach { storage ->
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = {
+                                actions.onOpenStorage(storage.id)
+                                onDismiss()
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) { Text(storage.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        if (storage.canRemoveAccess) {
+                            TextButton(onClick = { actions.onRemoveStorage(storage.id) }) {
+                                Text(stringResource(R.string.storages_remove))
+                            }
+                        }
+                    }
+                }
+                Text(stringResource(R.string.storages_hint), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = {
+                    onDismiss()
+                    actions.onAddStorage()
+                }) { Text(stringResource(R.string.storages_add)) }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
+    )
 }

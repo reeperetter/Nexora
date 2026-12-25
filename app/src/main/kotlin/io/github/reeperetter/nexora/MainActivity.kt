@@ -50,6 +50,9 @@ class MainActivity : ComponentActivity() {
             hasAccess = StoragePermissions.hasAccess(this)
         }
 
+    private val pickStorage =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> if (uri != null) files.addStorage(uri) }
+
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -79,6 +82,7 @@ class MainActivity : ComponentActivity() {
     private fun FilesContent() {
         val state by files.state.collectAsState()
         val gridMode by files.gridMode.collectAsState()
+        val storages by files.storages.collectAsState()
         val clipboard by files.clipboard.collectAsState()
         val error by files.error.collectAsState()
         val properties by files.properties.collectAsState()
@@ -108,6 +112,9 @@ class MainActivity : ComponentActivity() {
             onSort = files::setSort,
             onShowHidden = files::setShowHidden,
             onToggleGrid = files::toggleGrid,
+            onOpenStorage = files::openStorage,
+            onAddStorage = { pickStorage.launch(null) },
+            onRemoveStorage = files::removeStorage,
             onCopy = files::copySelection,
             onCut = files::cutSelection,
             onPaste = files::paste,
@@ -126,6 +133,7 @@ class MainActivity : ComponentActivity() {
         FilesScreen(
             state = state,
             gridMode = gridMode,
+            storages = storages,
             clipboard = clipboard,
             error = error,
             properties = properties,

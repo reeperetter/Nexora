@@ -1,5 +1,6 @@
 package io.github.reeperetter.nexora.files
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -15,9 +16,10 @@ import dev.nexora.core.model.StoragePath
 import dev.nexora.core.operations.ConflictPolicy
 import dev.nexora.core.operations.Operation
 import dev.nexora.core.operations.OperationQueue
-import dev.nexora.core.storage.StorageProvider
 import io.github.reeperetter.nexora.operations.OperationLauncher
 import io.github.reeperetter.nexora.settings.SettingsRepository
+import io.github.reeperetter.nexora.storage.StorageInfo
+import io.github.reeperetter.nexora.storage.StorageRegistry
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,15 +49,18 @@ sealed interface FilesEvent {
 
 @HiltViewModel
 class FilesViewModel @Inject constructor(
-    private val providers: Set<@JvmSuppressWildcards StorageProvider>,
+    private val registry: StorageRegistry,
     private val launcher: OperationLauncher,
     private val settingsRepository: SettingsRepository,
     queue: OperationQueue,
 ) : ViewModel() {
 
-    private val browser = FileBrowser({ id -> providers.firstOrNull { it.id == id } }, viewModelScope)
+    private val browser = FileBrowser({ id -> registry.find(id) }, viewModelScope)
 
     val state: StateFlow<BrowserState> = browser.state
+
+    /** Доступні сховища: внутрішня пам'ять і додані користувачем SD-карти чи USB. */
+    val storages: StateFlow<List<StorageInfo>> = registry.storages
 
     /** Вигляд «сітка» чи «список» зберігається між запусками. */
     val gridMode: StateFlow<Boolean> = settingsRepository.settings
@@ -152,7 +157,7 @@ class FilesViewModel @Inject constructor(
     fun showProperties() {
         val current = browser.state.value
         val entry = current.entries.singleOrNull { it.path in current.selection } ?: return
-        val provider = providers.firstOrNull { it.id == entry.path.provider } ?: return
+        val provider = registry.find(entry.path.provider) ?: return
         closeProperties()
         val session = PropertiesSession(provider, entry, viewModelScope + Dispatchers.Default)
         propertiesSession = session
@@ -178,6 +183,21 @@ class FilesViewModel @Inject constructor(
 
     override fun onCleared() {
         closeProperties()
+    }
+
+    fun openStorage(id: ProviderId) = browser.open(StoragePath(id))
+
+    /** Запам'ятовує доступ до обраного дерева SAF і відкриває нове сховище. */
+    fun addStorage(uri: Uri) {
+        registry.addTree(uri)
+            .onSuccess { openStorage(it) }
+            .onFailure { errorState.value = it }
+    }
+
+    /** Забирає доступ до сховища; якщо воно було відкрите, повертає на внутрішню пам'ять. */
+    fun removeStorage(id: ProviderId) {
+        registry.remove(id)
+        if (browser.state.value.path?.provider == id) openStorage(LOCAL_PROVIDER)
     }
 
     fun showError(error: Throwable) {

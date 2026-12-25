@@ -5,18 +5,17 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dagger.multibindings.IntoSet
 import dev.nexora.core.operations.OperationEngine
 import dev.nexora.core.operations.OperationQueue
-import dev.nexora.core.storage.StorageProvider
 import dev.nexora.data.local.LocalStorageProvider
+import io.github.reeperetter.nexora.storage.StorageRegistry
 import javax.inject.Qualifier
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
-/** Область, що живе стільки, скільки процес застосунку. */
+/** Область, що живе стільки ж, скільки процес застосунку. */
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class ApplicationScope
@@ -37,15 +36,11 @@ object AppModule {
     fun localStorageProvider(): LocalStorageProvider =
         LocalStorageProvider(Environment.getExternalStorageDirectory().toPath())
 
+    /** Сховища додаються під час роботи (SD-карти, USB), тому провайдери шукаються в реєстрі, а не в наборі. */
     @Provides
     @Singleton
-    @IntoSet
-    fun localAsProvider(local: LocalStorageProvider): StorageProvider = local
-
-    @Provides
-    @Singleton
-    fun operationEngine(providers: Set<@JvmSuppressWildcards StorageProvider>): OperationEngine =
-        OperationEngine(providers = { id -> providers.firstOrNull { it.id == id } })
+    fun operationEngine(registry: StorageRegistry): OperationEngine =
+        OperationEngine(providers = { id -> registry.find(id) })
 
     @Provides
     @Singleton

@@ -55,6 +55,7 @@ dependencies {
     implementation(project(":core:browser"))
     implementation(project(":core:inspect"))
     implementation(project(":data:local"))
+    implementation(project(":data:saf"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
