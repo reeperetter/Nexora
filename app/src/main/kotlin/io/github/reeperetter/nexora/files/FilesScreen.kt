@@ -1,5 +1,6 @@
 package io.github.reeperetter.nexora.files
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -30,7 +31,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -48,6 +51,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.nexora.core.appearance.AppearanceSettings
+import dev.nexora.core.appearance.ThemeMode
 import dev.nexora.core.browser.BrowserError
 import dev.nexora.core.browser.BrowserState
 import dev.nexora.core.browser.SortKey
@@ -78,6 +83,9 @@ class FilesActions(
     val onSort: (SortSpec) -> Unit,
     val onShowHidden: (Boolean) -> Unit,
     val onToggleGrid: () -> Unit,
+    val onThemeMode: (ThemeMode) -> Unit,
+    val onDynamicColor: (Boolean) -> Unit,
+    val onAmoledBlack: (Boolean) -> Unit,
     val onOpenStorage: (ProviderId) -> Unit,
     val onAddStorage: () -> Unit,
     val onRemoveStorage: (ProviderId) -> Unit,
@@ -105,6 +113,7 @@ class FilesActions(
 fun FilesScreen(
     state: BrowserState,
     gridMode: Boolean,
+    appearance: AppearanceSettings,
     storages: List<StorageInfo>,
     clipboard: Clipboard?,
     error: Throwable?,
@@ -115,6 +124,7 @@ fun FilesScreen(
 ) {
     var showNewFolder by remember { mutableStateOf(false) }
     var showStorages by remember { mutableStateOf(false) }
+    var showAppearance by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<StoragePath?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     val selecting = state.selection.isNotEmpty()
@@ -138,6 +148,7 @@ fun FilesScreen(
                     onToggleGrid = actions.onToggleGrid,
                     onNewFolder = { showNewFolder = true },
                     onStorages = { showStorages = true },
+                    onAppearance = { showAppearance = true },
                 )
             }
         },
@@ -203,6 +214,7 @@ fun FilesScreen(
         )
     }
     if (showStorages) StoragesDialog(storages, actions, onDismiss = { showStorages = false })
+    if (showAppearance) AppearanceDialog(appearance, actions, onDismiss = { showAppearance = false })
     if (properties != null) PropertiesDialog(properties, actions)
     if (error != null) {
         AlertDialog(
@@ -235,6 +247,7 @@ private fun BrowseBar(
     onToggleGrid: () -> Unit,
     onNewFolder: () -> Unit,
     onStorages: () -> Unit,
+    onAppearance: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     TopAppBar(
@@ -266,6 +279,7 @@ private fun BrowseBar(
                 TextButton(onClick = { menuOpen = true }) { Text("⋮") }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     MenuItem(stringResource(R.string.menu_storages)) { menuOpen = false; onStorages() }
+                    MenuItem(stringResource(R.string.menu_appearance)) { menuOpen = false; onAppearance() }
                     MenuItem(stringResource(R.string.menu_refresh)) { menuOpen = false; actions.onRefresh() }
                     MenuItem(stringResource(R.string.menu_new_folder)) { menuOpen = false; onNewFolder() }
                     MenuItem(stringResource(R.string.menu_select_all)) { menuOpen = false; actions.onSelectAll() }
@@ -591,4 +605,49 @@ private fun StoragesDialog(storages: List<StorageInfo>, actions: FilesActions, o
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
     )
+}
+
+@Composable
+private fun AppearanceDialog(appearance: AppearanceSettings, actions: FilesActions, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.appearance_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ThemeMode.entries.forEach { mode ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { actions.onThemeMode(mode) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = appearance.themeMode == mode, onClick = { actions.onThemeMode(mode) })
+                        Text(stringResource(themeModeLabel(mode)))
+                    }
+                }
+                // Кольори з шпалер існують лише на Android 12 і новіших.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    SwitchRow(stringResource(R.string.appearance_dynamic), appearance.dynamicColor, actions.onDynamicColor)
+                }
+                SwitchRow(stringResource(R.string.appearance_amoled), appearance.amoledBlack, actions.onAmoledBlack)
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
+    )
+}
+
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+private fun themeModeLabel(mode: ThemeMode): Int = when (mode) {
+    ThemeMode.System -> R.string.theme_system
+    ThemeMode.Light -> R.string.theme_light
+    ThemeMode.Dark -> R.string.theme_dark
 }

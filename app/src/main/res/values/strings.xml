@@ -67,6 +67,13 @@
 
     <string name="menu_more">Ще</string>
     <string name="menu_storages">Сховища…</string>
+    <string name="menu_appearance">Вигляд…</string>
+    <string name="appearance_title">Вигляд</string>
+    <string name="theme_system">Як у системі</string>
+    <string name="theme_light">Світла тема</string>
+    <string name="theme_dark">Темна тема</string>
+    <string name="appearance_dynamic">Кольори з шпалер</string>
+    <string name="appearance_amoled">Чорний фон (AMOLED)</string>
     <string name="storages_title">Сховища</string>
     <string name="storages_add">Додати SD-карту або USB…</string>
     <string name="storages_hint">У вікні вибору відкрийте корінь накопичувача й підтвердьте доступ до нього.</string>

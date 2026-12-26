@@ -54,6 +54,7 @@ dependencies {
     implementation(project(":core:operations"))
     implementation(project(":core:browser"))
     implementation(project(":core:inspect"))
+    implementation(project(":core:appearance"))
     implementation(project(":data:local"))
     implementation(project(":data:saf"))
 

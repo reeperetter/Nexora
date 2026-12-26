@@ -4,17 +4,21 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,6 +37,7 @@ import io.github.reeperetter.nexora.files.PermissionScreen
 import io.github.reeperetter.nexora.files.StoragePermissions
 import io.github.reeperetter.nexora.operations.OperationsPanel
 import io.github.reeperetter.nexora.operations.OperationsViewModel
+import io.github.reeperetter.nexora.ui.theme.NexoraTheme
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -60,7 +65,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         hasAccess = StoragePermissions.hasAccess(this)
         setContent {
-            MaterialTheme {
+            val appearance by files.appearance.collectAsState()
+            val dark = appearance.isDark(isSystemInDarkTheme())
+            // Значки системних панелей мають відповідати темі застосунку, а не лише системі.
+            DisposableEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
+                )
+                onDispose {}
+            }
+            NexoraTheme(appearance) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     if (hasAccess) {
                         FilesContent()
@@ -82,6 +97,7 @@ class MainActivity : ComponentActivity() {
     private fun FilesContent() {
         val state by files.state.collectAsState()
         val gridMode by files.gridMode.collectAsState()
+        val appearance by files.appearance.collectAsState()
         val storages by files.storages.collectAsState()
         val clipboard by files.clipboard.collectAsState()
         val error by files.error.collectAsState()
@@ -112,6 +128,9 @@ class MainActivity : ComponentActivity() {
             onSort = files::setSort,
             onShowHidden = files::setShowHidden,
             onToggleGrid = files::toggleGrid,
+            onThemeMode = files::setThemeMode,
+            onDynamicColor = files::setDynamicColor,
+            onAmoledBlack = files::setAmoledBlack,
             onOpenStorage = files::openStorage,
             onAddStorage = { pickStorage.launch(null) },
             onRemoveStorage = files::removeStorage,
@@ -133,6 +152,7 @@ class MainActivity : ComponentActivity() {
         FilesScreen(
             state = state,
             gridMode = gridMode,
+            appearance = appearance,
             storages = storages,
             clipboard = clipboard,
             error = error,
@@ -162,6 +182,11 @@ class MainActivity : ComponentActivity() {
         } else {
             legacyPermissions.launch(StoragePermissions.LEGACY_PERMISSIONS)
         }
+    }
+
+    private companion object {
+        private val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+        private val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 
     private fun requestNotificationPermissionIfNeeded() {

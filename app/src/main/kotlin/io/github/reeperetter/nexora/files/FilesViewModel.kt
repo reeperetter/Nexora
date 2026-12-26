@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.nexora.core.appearance.AppearanceSettings
+import dev.nexora.core.appearance.ThemeMode
 import dev.nexora.core.browser.BrowserState
 import dev.nexora.core.browser.FileBrowser
 import dev.nexora.core.browser.SortSpec
@@ -37,6 +39,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Вміст буфера обміну файлового менеджера: що копіювати чи переміщувати при вставці. */
 data class Clipboard(val paths: List<StoragePath>, val move: Boolean)
@@ -61,6 +65,14 @@ class FilesViewModel @Inject constructor(
 
     /** Доступні сховища: внутрішня пам'ять і додані користувачем SD-карти чи USB. */
     val storages: StateFlow<List<StorageInfo>> = registry.storages
+
+    // Тема потрібна ще до першого кадру, щоб не було спалаху не тієї теми, тому перше значення читаємо одразу.
+    private val initialAppearance: AppearanceSettings = runBlocking {
+        withTimeoutOrNull(INITIAL_READ_TIMEOUT_MS) { settingsRepository.appearance.first() }
+    } ?: AppearanceSettings()
+
+    val appearance: StateFlow<AppearanceSettings> =
+        settingsRepository.appearance.stateIn(viewModelScope, SharingStarted.Eagerly, initialAppearance)
 
     /** Вигляд «сітка» чи «список» зберігається між запусками. */
     val gridMode: StateFlow<Boolean> = settingsRepository.settings
@@ -219,6 +231,18 @@ class FilesViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.update { it.copy(showHidden = show) } }
     }
 
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { settingsRepository.updateAppearance { it.copy(themeMode = mode) } }
+    }
+
+    fun setDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.updateAppearance { it.copy(dynamicColor = enabled) } }
+    }
+
+    fun setAmoledBlack(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.updateAppearance { it.copy(amoledBlack = enabled) } }
+    }
+
     fun toggleGrid() {
         viewModelScope.launch { settingsRepository.update { it.copy(gridMode = !it.gridMode) } }
     }
@@ -273,5 +297,7 @@ class FilesViewModel @Inject constructor(
 
         /** Назва архіву, коли стискається кілька об'єктів одразу. */
         const val DEFAULT_ARCHIVE_NAME = "Archive"
+
+        private const val INITIAL_READ_TIMEOUT_MS = 300L
     }
 }
