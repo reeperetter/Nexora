@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_button">🏠 Головна</string>
+    <string name="home_quick">Швидкий доступ</string>
+    <string name="home_downloads">⬇️ Завантаження</string>
+    <string name="home_camera">📷 Камера</string>
+    <string name="home_pictures">🖼️ Зображення</string>
+    <string name="home_music">🎵 Музика</string>
+    <string name="home_movies">🎬 Відео</string>
+    <string name="home_documents">📄 Документи</string>
+</resources>

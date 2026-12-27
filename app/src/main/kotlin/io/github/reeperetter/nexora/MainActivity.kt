@@ -12,6 +12,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -24,6 +25,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import javax.inject.Inject
@@ -32,6 +35,7 @@ import io.github.reeperetter.nexora.files.FileOpener
 import io.github.reeperetter.nexora.files.FilesActions
 import io.github.reeperetter.nexora.files.FilesEvent
 import io.github.reeperetter.nexora.files.FilesScreen
+import io.github.reeperetter.nexora.files.HomeScreen
 import io.github.reeperetter.nexora.files.SearchViewModel
 import io.github.reeperetter.nexora.files.SearchScreen
 import androidx.compose.ui.res.stringResource
@@ -112,6 +116,8 @@ class MainActivity : ComponentActivity() {
         val searchState by search.state.collectAsState()
         val jobs by operations.jobs.collectAsState()
 
+        var showHome by rememberSaveable { mutableStateOf(true) }
+
         LaunchedEffect(Unit) {
             files.start()
             requestNotificationPermissionIfNeeded()
@@ -173,6 +179,25 @@ class MainActivity : ComponentActivity() {
             return
         }
 
+        if (showHome) {
+            HomeScreen(
+                storages = storages,
+                onOpen = { path ->
+                    files.clearSelection()
+                    files.openPath(path)
+                    showHome = false
+                },
+                onAddStorage = {
+                    pickStorage.launch(null)
+                    showHome = false
+                },
+            )
+            return
+        }
+
+        // «Назад» з кореня сховища веде на головний екран
+        BackHandler(enabled = !state.canGoUp && state.selection.isEmpty()) { showHome = true }
+
         FilesScreen(
             state = state,
             gridMode = gridMode,
@@ -185,10 +210,15 @@ class MainActivity : ComponentActivity() {
             bottomContent = {
                 val folder = state.path
                 if (folder != null && state.selection.isEmpty()) {
-                    TextButton(
-                        onClick = { search.start(folder, state.showHidden) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.menu_search)) }
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { showHome = true }, modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.home_button))
+                        }
+                        TextButton(
+                            onClick = { search.start(folder, state.showHidden) },
+                            modifier = Modifier.weight(1f),
+                        ) { Text(stringResource(R.string.menu_search)) }
+                    }
                 }
                 if (jobs.isNotEmpty()) {
                     OperationsPanel(
