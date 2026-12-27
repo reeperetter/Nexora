@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_search">🔍 Пошук</string>
+    <string name="search_hint">Назва або маска (*.log)</string>
+    <string name="search_status">Знайдено: %1$d · переглянуто папок: %2$d</string>
+</resources>

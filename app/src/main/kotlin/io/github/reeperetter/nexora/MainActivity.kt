@@ -32,6 +32,12 @@ import io.github.reeperetter.nexora.files.FileOpener
 import io.github.reeperetter.nexora.files.FilesActions
 import io.github.reeperetter.nexora.files.FilesEvent
 import io.github.reeperetter.nexora.files.FilesScreen
+import io.github.reeperetter.nexora.files.SearchViewModel
+import io.github.reeperetter.nexora.files.SearchScreen
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.fillMaxWidth
 import io.github.reeperetter.nexora.files.FilesViewModel
 import io.github.reeperetter.nexora.files.PermissionScreen
 import io.github.reeperetter.nexora.files.StoragePermissions
@@ -47,6 +53,7 @@ class MainActivity : ComponentActivity() {
 
     private val files: FilesViewModel by viewModels()
     private val operations: OperationsViewModel by viewModels()
+    private val search: SearchViewModel by viewModels()
 
     private var hasAccess by mutableStateOf(false)
 
@@ -102,6 +109,7 @@ class MainActivity : ComponentActivity() {
         val clipboard by files.clipboard.collectAsState()
         val error by files.error.collectAsState()
         val properties by files.properties.collectAsState()
+        val searchState by search.state.collectAsState()
         val jobs by operations.jobs.collectAsState()
 
         LaunchedEffect(Unit) {
@@ -149,6 +157,22 @@ class MainActivity : ComponentActivity() {
             onDismissError = files::dismissError,
         )
 
+        val current = searchState
+        if (current != null) {
+            SearchScreen(
+                search = current,
+                onQuery = search::setQuery,
+                onPick = { entry ->
+                    search.close()
+                    // для файла спершу переходимо в його папку
+                    if (!entry.isDirectory) entry.path.parent?.let(files::openPath)
+                    files.open(entry)
+                },
+                onClose = search::close,
+            )
+            return
+        }
+
         FilesScreen(
             state = state,
             gridMode = gridMode,
@@ -159,6 +183,13 @@ class MainActivity : ComponentActivity() {
             properties = properties,
             actions = actions,
             bottomContent = {
+                val folder = state.path
+                if (folder != null && state.selection.isEmpty()) {
+                    TextButton(
+                        onClick = { search.start(folder, state.showHidden) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(stringResource(R.string.menu_search)) }
+                }
                 if (jobs.isNotEmpty()) {
                     OperationsPanel(
                         jobs = jobs,
