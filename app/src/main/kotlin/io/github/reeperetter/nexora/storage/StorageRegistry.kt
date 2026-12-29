@@ -9,6 +9,7 @@ import android.provider.DocumentsContract
 import android.webkit.MimeTypeMap
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.nexora.core.model.ProviderId
+import dev.nexora.core.model.StoragePath
 import dev.nexora.core.storage.StorageProvider
 import dev.nexora.data.local.LocalStorageProvider
 import dev.nexora.data.saf.SafStorageProvider
@@ -41,6 +42,17 @@ class StorageRegistry @Inject constructor(
     val storages: StateFlow<List<StorageInfo>> = infoState.asStateFlow()
 
     fun find(id: ProviderId): StorageProvider? = entries.value.firstOrNull { it.info.id == id }?.provider
+
+    /**
+     * URI документа на сховищі SAF для передачі іншому застосунку; `null`, якщо [path] не належить SAF-сховищу.
+     * Дозвіл на читання видається разом з наміром, а покриває його наш постійний доступ до дерева.
+     */
+    suspend fun documentUri(path: StoragePath): Uri? {
+        val entry = entries.value.firstOrNull { it.info.id == path.provider } ?: return null
+        val tree = entry.treeUri ?: return null
+        val provider = entry.provider as? SafStorageProvider ?: return null
+        return DocumentsContract.buildDocumentUriUsingTree(tree, provider.documentId(path))
+    }
 
     /** Запам'ятовує доступ до обраного дерева й повертає ідентифікатор нового сховища. */
     fun addTree(uri: Uri): Result<ProviderId> = runCatching {

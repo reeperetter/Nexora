@@ -117,6 +117,20 @@ class SafStorageProviderTest {
     }
 
     @Test
+    fun exposesTheSystemDocumentIdOfAPath() {
+        val backend = FakeSafBackend()
+        val provider = SafStorageProvider(id, backend)
+        runBlocking { provider.createDirectory(root.child("d")) }
+        write(provider, root.resolve("d", "f.txt"), "x")
+
+        val documentId = runBlocking { provider.documentId(root.resolve("d", "f.txt")) }
+
+        assertEquals("f.txt", runBlocking { backend.stat(documentId) }?.name)
+        assertEquals(runBlocking { backend.stat(backend.rootDocumentId) }?.id, runBlocking { provider.documentId(root) })
+        assertFailsWith<StorageError.NotFound> { runBlocking { provider.documentId(root.child("missing")) } }
+    }
+
+    @Test
     fun namesTheAppCannotRepresentAreSkippedInListings() {
         val backend = FakeSafBackend()
         val provider = SafStorageProvider(id, backend)

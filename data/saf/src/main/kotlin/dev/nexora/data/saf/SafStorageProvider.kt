@@ -40,6 +40,12 @@ class SafStorageProvider(
 
     override suspend fun stat(path: StoragePath): FileEntry = entryOf(path, resolve(path))
 
+    /**
+     * Ідентифікатор документа в системі для [path]. Потрібен, щоб передати файл іншому застосунку
+     * через URI документа без копіювання.
+     */
+    suspend fun documentId(path: StoragePath): String = resolve(path).id
+
     override fun list(path: StoragePath): Flow<List<FileEntry>> = flow {
         val directory = resolve(path)
         if (!directory.isDirectory) throw StorageError.Io("Not a directory: $path")
